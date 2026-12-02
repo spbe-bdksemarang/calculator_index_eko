@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kalkulator Indeks Ekoteologi · KMA 1215/2026</title>
-<meta name="description" content="Kalkulator penilaian diri Indeks Ekoteologi untuk Kantor, Kampus, Madrasah/Sekolah Keagamaan, dan Rumah Ibadah sesuai KMA Nomor 1215 Tahun 2026.">
+<title>Kalkulator Indeks Ekoteologi | Berdasarkan KMA 1215/2026 | BDK Semarang</title>
+<meta name="description" content="Kalkulator Indeks Ekoteologi BDK Semarang — penilaian diri Indeks Ekoteologi untuk Kantor, Kampus, Madrasah/Sekolah Keagamaan, dan Rumah Ibadah sesuai KMA Nomor 1215 Tahun 2026.">
 <meta name="author" content="Dr. M. Miftakhul Falah, M.Pd., M.Si. — BDK Semarang">
 <meta name="theme-color" content="#1f5130">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231f5130'/%3E%3Cpath d='M18 44c0-16 12-26 30-26-1 18-11 30-27 29' fill='%2394c973'/%3E%3Cpath d='M20 46c6-8 13-14 22-19' stroke='%231f5130' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -361,6 +361,11 @@ footer b{color:var(--ink)}
 
 
 /* ---------- NAV (dinamis) ---------- */
+.hero-name span{white-space:nowrap}
+.hero-name i{font-style:normal;opacity:.6;margin:0 8px}
+@media (max-width:680px){.hero-name span{display:block;line-height:1.6}.hero-name i{display:none}}
+.brand small .sep{font-style:normal;color:var(--line);margin:0 3px}
+.brand b{font-size:15px}
 .nav{align-items:center}
 .nav .cta{background:var(--forest);color:#fff;margin-left:6px}
 .nav .cta:hover{background:var(--forest-2);color:#fff}
@@ -633,7 +638,7 @@ body.preview .report{width:210mm;min-height:297mm;margin:0 auto;border-radius:2p
   <div class="wrap">
     <a class="brand" href="#beranda" data-go="beranda">
       <span class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M5 19c0-8 6-13 15-13-.5 9-5.5 15-13.5 14.5" fill="#94c973"/><path d="M6 20c3-4 6.5-7 11-9.5" stroke="#1f5130" stroke-width="1.8" stroke-linecap="round"/></svg></span>
-      <span><b>Indeks Ekoteologi</b><small>Kalkulator Penilaian Diri · KMA 1215/2026</small></span>
+      <span><b>Kalkulator Indeks Ekoteologi</b><small>Berdasarkan KMA 1215/2026 <i class="sep">|</i> BDK Semarang</small></span>
     </a>
     <nav class="nav" id="nav" aria-label="Navigasi utama"></nav>
   </div>
@@ -645,7 +650,7 @@ body.preview .report{width:210mm;min-height:297mm;margin:0 auto;border-radius:2p
   <div class="wrap">
     <div class="hero">
       <div>
-        <span class="eyebrow">Penilaian Diri Gerakan Ekoteologi</span>
+        <span class="eyebrow hero-name"><span>Kalkulator Indeks Ekoteologi</span><i>|</i><span>Berdasarkan KMA 1215/2026</span><i>|</i><span>BDK Semarang</span></span>
         <h1>Hitung Indeks Ekoteologi lembaga Anda — mudah, terukur, siap cetak.</h1>
         <p class="lead">Isi rubrik resmi KMA Nomor 1215 Tahun 2026 indikator demi indikator. Skor, indeks, dan predikat dihitung otomatis, lalu unduh laporannya dalam format PDF atau Excel.</p>
         <div class="hero-cta" id="heroCta"></div>
@@ -1563,7 +1568,7 @@ function renderResult(){
   <div class="detail-wrap" style="display:none"><div class="tbl-scroll"><table class="tbl"><thead><tr><th class="num">No.</th><th>Subdimensi</th><th class="num">Poin</th><th class="num">Skor</th><th class="num">Nilai</th><th class="num">Diperoleh</th><th>Keterangan</th></tr></thead><tbody>${detRows}</tbody></table></div></div>
   <div class="sign"><div class="sg">Mengetahui,<br>Pimpinan ${esc(C.unit)}<div class="space"></div>( ...................................... )<br>NIP. ......................................</div>
     <div class="sg">${esc(idn.kabkota||'..................')}, ${esc(tgl||'..................')}<br>Penilai<div class="space"></div><b>${esc(idn.nama||'&nbsp;')}</b>${esc(idn.jabatan||'')}</div></div>
-  <div class="rp-foot"><span>Kalkulator Indeks Ekoteologi · dikembangkan oleh Dr. M. Miftakhul Falah, M.Pd., M.Si. — BDK Semarang (wa.me/6281225316665)</span><span>Hasil penilaian diri; verifikasi resmi mengikuti mekanisme KMA 1215/2026.</span></div>`;
+  <div class="rp-foot"><span>Kalkulator Indeks Ekoteologi | Berdasarkan KMA 1215/2026 | BDK Semarang · dikembangkan oleh Dr. M. Miftakhul Falah, M.Pd., M.Si. — BDK Semarang (wa.me/6281225316665)</span><span>Hasil penilaian diri; verifikasi resmi mengikuti mekanisme KMA 1215/2026.</span></div>`;
 }
 
 /* ---------- UNDUH PDF & EXCEL (+ arsip Google Drive untuk akun) ---------- */
@@ -1581,7 +1586,7 @@ async function makePdf(st,o){
   const pdf=await new Promise((res,rej)=>html2pdf().set(opt).from(el).toPdf().get('pdf').then(res,rej));
   const n=pdf.internal.getNumberOfPages();
   for(let i=1;i<=n;i++){ pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(125); pdf.text(`Laporan Indeks Ekoteologi · ${label} · halaman ${i} dari ${n}`,105,291,{align:'center'}); }
-  pdf.setProperties({title:'Laporan Indeks Ekoteologi — '+label,subject:'Penilaian diri KMA 1215/2026',author:'Kalkulator Indeks Ekoteologi · BDK Semarang'});
+  pdf.setProperties({title:'Laporan Indeks Ekoteologi — '+label,subject:'Penilaian diri KMA 1215/2026',author:'Kalkulator Indeks Ekoteologi | Berdasarkan KMA 1215/2026 | BDK Semarang'});
   return pdf;
 }
 async function downloadPDF(btn){
@@ -1594,7 +1599,7 @@ function xlsCols(ws,w){ws['!cols']=w.map(x=>({wch:x}));}
 function buildWb(st){
   const res=compute(st), C=CATS[st.cat], idn=st.idn, p=predOf(res.idxR);
   const wb=XLSX.utils.book_new();
-  const a=[['LAPORAN PENILAIAN DIRI INDEKS EKOTEOLOGI'],['Acuan','KMA Nomor 1215 Tahun 2026'],[],
+  const a=[['LAPORAN PENILAIAN DIRI INDEKS EKOTEOLOGI'],['Aplikasi','Kalkulator Indeks Ekoteologi | Berdasarkan KMA 1215/2026 | BDK Semarang'],['Acuan','KMA Nomor 1215 Tahun 2026'],[],
     ['ID Penilaian',st.id],['Kategori',C.label],['Kluster',idn.kluster||''],['Nama lembaga/satker',idn.lembaga||''],['Provinsi',idn.provinsi||''],['Kabupaten/Kota',idn.kabkota||''],['Alamat',idn.alamat||''],['Nama penilai',idn.nama||''],['Jabatan',idn.jabatan||''],['Tanggal penilaian',idn.tanggal||''],['Periode',idn.periode||''],[],
     ['HASIL'],['Total poin',r1(res.total)],['Skor minimum kategori',C.min],['Indeks Ekoteologi',res.idxR],['Predikat',p.n],['Lolos ambang usulan penghargaan (≥ 65,1)',res.idxR>=65.1?'Ya':'Belum'],['Kelengkapan (%)',Math.round(res.pct)],['Indikator terisi',res.answered],['Indikator berlaku',res.answered+res.pending],[],
     ['CAPAIAN PER DIMENSI','Poin diperoleh','Poin maksimum','Capaian (%)']];
