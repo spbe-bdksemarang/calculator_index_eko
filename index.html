@@ -515,6 +515,44 @@ footer b{color:var(--ink)}
 .save-st.guest{background:#fbefd6;color:#8a5a09}
 .save-st.dirty{background:#f3efe6;color:#6c675c}
 
+/* ---------- PETA BUKTI DUKUNG ---------- */
+.ev-panel{scroll-margin-top:80px}
+.ev-pick{display:flex;flex-direction:column;gap:4px;min-width:280px}
+.ev-pick label{font-size:12px;font-weight:700;color:var(--ink-3)}
+.ev-pick select{border:1px solid var(--line);border-radius:10px;padding:8px 11px;background:#fff;font-size:13.5px;max-width:440px}
+.ev-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ev-chips button{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-weight:700;font-size:13px;color:var(--ink-2)}
+.ev-chips button i{width:10px;height:10px;border-radius:50%;background:var(--bc);flex:none}
+.ev-chips button small{font-weight:600;color:var(--ink-3);font-size:11.5px}
+.ev-chips button span{background:var(--sand);border-radius:999px;padding:1px 8px;font-size:11.5px;min-width:24px;text-align:center}
+.ev-chips button:hover{border-color:var(--bc)}
+.ev-chips button.on{border-color:var(--bc);background:#fff;box-shadow:inset 0 0 0 1px var(--bc);color:var(--ink)}
+.ev-chips button.on span{background:var(--bc);color:#fff}
+.ev-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 12px}
+.ev-sum>div{background:var(--sand);border:1px solid var(--line-2);border-radius:12px;padding:10px 12px}
+.ev-sum small{display:block;font-size:11.5px;color:var(--ink-3);font-weight:600}
+.ev-sum b{font-family:var(--serif);font-size:21px;display:block;line-height:1.25}
+.ev-sum span{font-size:12px;color:var(--ink-2)}
+.ev-sum b span{font-size:inherit;color:inherit}
+.filters .toggle{white-space:nowrap}
+.filters .toggle input{flex:none;min-width:0;width:16px;height:16px;padding:0}
+.dt.ev td{vertical-align:top}
+.dt.ev td.num{padding-top:12px}
+.ev-ind{min-width:250px;max-width:340px}
+.ev-sub{display:block;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.ev-pot{min-width:132px}
+.ev-pot b{display:block;font-size:16px;margin-top:5px}
+.ev-pot small{display:block;color:var(--ink-3);font-size:11.5px;margin-bottom:5px}
+.dt.ev .ev-pot .mini{width:104px;display:block}
+.ev-bk{min-width:300px;max-width:460px;font-size:12.5px;color:var(--ink-2)}
+.ev-bk .bkt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
+.ev-bk .bkt.open{display:block;-webkit-line-clamp:unset}
+.kb{display:inline-block;font-size:10.5px;font-weight:800;color:var(--kc);border:1px solid var(--kc);border-radius:6px;padding:0 6px;margin:0 4px 2px 0}
+.dt.ev tr.ready td{background:#f3f9ef}
+.dt.ev input[type=checkbox]{width:19px;height:19px;accent-color:var(--forest);margin-top:4px;cursor:pointer}
+.ev-wrap{max-height:760px}
+@media (max-width:680px){.ev-chips button small{display:none}.ev-chips button{padding:6px 11px}.ev-panel .filters select{flex:1 1 140px}.ev-sum{grid-template-columns:1fr 1fr}.ev-pick{min-width:0;width:100%}.ev-pick select{max-width:none}}
+
 /* ---------- PREVIEW / PDF ---------- */
 .pv-bar{display:none}
 body.preview{background:#6f746f}
@@ -910,7 +948,7 @@ body.preview .report{width:210mm;min-height:297mm;margin:0 auto;border-radius:2p
    Tanpa GAS_URL: Mode Tamu tetap berjalan; fitur akun & admin nonaktif.
    ===================================================================== */
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxaRjd89YzBBRHWgasiPI8OGbe_ys_ecpvJ4pbk6I7pN7EDYPSq-C_XmSl5mt99bkzm0w/exec';   // contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.2.0';
 const LIB = {
   pdf:  'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
   xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
@@ -1024,7 +1062,7 @@ async function logout(){
 
 /* ---------- state penilaian ---------- */
 function newState(cat,mode){
-  const st={id:genId(),cat:cat||null,mode:mode||'guest',idn:{tanggal:today(),periode:'Penilaian awal (baseline)'},ans:{},ch:{},sub:0,status:'Draf',saved:false,readonly:false};
+  const st={id:genId(),cat:cat||null,mode:mode||'guest',idn:{tanggal:today(),periode:'Penilaian awal (baseline)'},ans:{},ch:{},ev:{},sub:0,status:'Draf',saved:false,readonly:false};
   if(mode==='user' && AUTH && AUTH.user){
     const u=AUTH.user; st.cat = cat || (CATS[u.kategori]?u.kategori:null);
     Object.assign(st.idn,{lembaga:u.lembaga||'',provinsi:u.provinsi||'',kabkota:u.kabkota||'',nama:u.nama||'',jabatan:u.jabatan||''});
@@ -1034,7 +1072,7 @@ function newState(cat,mode){
 }
 function fromServer(p,mode){
   const ans={}; Object.entries(p.ans||{}).forEach(([k,v])=>ans[k]=Number(v));
-  return {id:p.id,cat:p.cat,mode,idn:p.idn||{},ans,ch:p.ch||{},sub:Number(p.sub)||0,status:p.status||'Draf',saved:true,readonly:mode==='admin',owner:p.email,updated:p.updated,archSig:p.archSig||''};
+  return {id:p.id,cat:p.cat,mode,idn:p.idn||{},ans,ch:p.ch||{},ev:p.ev||{},sub:Number(p.sub)||0,status:p.status||'Draf',saved:true,readonly:mode==='admin',owner:p.email,updated:p.updated,archSig:p.archSig||''};
 }
 
 /* ---------- penyimpanan progres (khusus akun) ---------- */
@@ -1117,7 +1155,7 @@ function compute(st=S){
 }
 function buildPayload(st){
   const res=compute(st), C=CATS[st.cat]; const subs={}; C.subs.forEach(s=>subs[s.k]=r1(res.subs[s.k].got));
-  return {id:st.id,cat:st.cat,versi:APP_VERSION,idn:st.idn,ans:st.ans,ch:st.ch,sub:st.sub,
+  return {id:st.id,cat:st.cat,versi:APP_VERSION,idn:st.idn,ans:st.ans,ch:st.ch,ev:st.ev||{},sub:st.sub,
     hasil:{total:r1(res.total),indeks:res.idxR,kelengkapan:res.complete?100:Math.min(99,Math.floor(res.pct)),terisi:res.answered,berlaku:res.answered+res.pending,sub:subs,dim:{I:r1(res.dims.I),II:r1(res.dims.II),III:r1(res.dims.III)}},
     detail: res.complete ? res.rows.map(r=>({no:r.no,sub:r.s,poin:r.p,varian:r.varian,skor:r.score,nilai:r.nilai,diperoleh:r1(r.got),status:{ok:'terisi',na:'tidak berlaku',zero:'nilai 0'}[r.st]||r.st})) : []};
 }
@@ -1216,6 +1254,7 @@ async function startGuest(cat){
 }
 async function startUser(cat){
   if(dirty) await saveNow();
+  keepInEv();
   S=newState(cat||null,'user'); go('identitas');
 }
 
@@ -1293,7 +1332,7 @@ function renderDash(){
   const last=done[0], best=done.reduce((m,p)=>p.indeks>(m?m.indeks:-1)?p:m,null);
   const lp=last?predOf(last.indeks):null;
   let h=`<div class="card dash-head"><span class="avatar">${esc(initials(u.nama))}</span><div class="dh"><h2>Selamat datang, ${esc(u.nama)}</h2><p>${esc(u.lembaga)}${u.provinsi?' · '+esc(u.provinsi):''} · ${esc(u.email)}</p></div>
-    <div class="da"><button class="btn btn-primary" data-act="newUser">+ Penilaian Baru</button><button class="btn btn-ghost btn-sm" data-act="profile">Profil</button><button class="btn btn-ghost btn-sm" data-act="password">Ubah Kata Sandi</button></div></div>
+    <div class="da"><button class="btn btn-primary" data-act="newUser">+ Penilaian Baru</button><button class="btn btn-soft btn-sm" data-act="toEv">📋 Peta Bukti</button><button class="btn btn-ghost btn-sm" data-act="profile">Profil</button><button class="btn btn-ghost btn-sm" data-act="password">Ubah Kata Sandi</button></div></div>
   <div class="kpis">
     <div class="card kpi"><small>Jumlah penilaian</small><b>${L.length}</b><span>${done.length} lengkap · ${L.length-done.length} draf</span></div>
     <div class="card kpi"><small>Indeks terakhir (lengkap)</small><b style="color:${lp?lp.c:'inherit'}">${last?fmt(last.indeks):'–'}</b><span>${last?esc(lp.n)+' · '+esc(last.periode||''):'Belum ada penilaian lengkap'}</span></div>
@@ -1310,18 +1349,22 @@ function renderDash(){
       <div class="pi"><b style="color:${pr.c}">${fmt(p.indeks)}</b><span class="pchip" style="background:${pr.c}">${esc(p.predikat||pr.n)}</span></div>
       <div class="pa"><button class="btn btn-primary btn-sm" data-open="${esc(p.id)}" data-to="nilai">${p.status==='Lengkap'?'Ubah':'Lanjutkan'}</button><button class="btn btn-ghost btn-sm" data-open="${esc(p.id)}" data-to="hasil">Hasil</button><button class="btn btn-ghost btn-sm" data-del="${esc(p.id)}" title="Hapus" aria-label="Hapus">🗑</button></div></div>`;}).join('')+'</div>';
   h+='</div>';
+  h+='<div class="card panel ev-panel" id="evPanel" style="margin-top:14px"></div>';
   $('#dashBody').innerHTML=h;
+  renderEvPanel();
 }
+function keepInEv(){ if(S && S.mode==='user' && S.saved) EV.cache[S.id]=S; }
 async function openPen(id,to,btn){
   if(S && S.id===id && S.mode==='user'){ go(to); return; }
   if(dirty) await saveNow();
-  try{ const j=await withBusy(btn,()=>api('getPenilaian',{id})); S=fromServer(j.p,'user'); dirty=false; lastSaved=null; go(to); }
+  await evFlush(); keepInEv();
+  try{ const j=await withBusy(btn,()=>api('getPenilaian',{id})); S=fromServer(j.p,'user'); EV.cache[id]=S; dirty=false; lastSaved=null; go(to); }
   catch(e){ toast(e.message,4000); }
 }
 async function delPen(id){
   const p=DASH&&DASH.list.find(x=>x.id===id);
   if(!await modal({title:'Hapus penilaian?',text:`Penilaian "${p?p.lembaga+' · '+(p.periode||''):id}" akan dihapus permanen dari database.`,yes:'Hapus',onYes:()=>api('deletePenilaian',{id})})) return;
-  if(S&&S.id===id){S=null;dirty=false;}
+  if(S&&S.id===id){S=null;dirty=false;} delete EV.cache[id]; if(EV.sel===id) EV.sel=null;
   DASH.list=DASH.list.filter(x=>x.id!==id); renderDash(); toast('Penilaian dihapus.');
 }
 function profileForm(u){
@@ -1768,6 +1811,8 @@ document.addEventListener('click',async e=>{
   const mo=t.closest('[data-more]'); if(mo){ const s=mo.previousElementSibling; const c=s.classList.toggle('clamp'); mo.textContent=c?'Tampilkan selengkapnya ▾':'Ringkas ▴'; return;}
   const op=t.closest('[data-open]'); if(op){ openPen(op.dataset.open,op.dataset.to,op); return;}
   const dl=t.closest('[data-del]'); if(dl){ delPen(dl.dataset.del); return;}
+  const eb=t.closest('[data-evb]'); if(eb){ EV.f.bobot=eb.dataset.evb; $$('[data-evb]').forEach(b=>b.classList.toggle('on',b.dataset.evb===EV.f.bobot)); renderEvTable(); return;}
+  const em=t.closest('[data-evmore]'); if(em){ const d=em.previousElementSibling; const o=d.classList.toggle('open'); em.textContent=o?'Ringkas ▴':'Selengkapnya ▾'; return;}
   const at=t.closest('[data-atab]'); if(at){ admTab=at.dataset.atab; renderAdmin(); return;}
   const av=t.closest('[data-aview]'); if(av){ admView(av.dataset.aview,av); return;}
   const ad=t.closest('[data-adel]'); if(ad){ admDel(ad.dataset.adel); return;}
@@ -1796,6 +1841,9 @@ document.addEventListener('click',async e=>{
   else if(act==='profile') editProfile();
   else if(act==='password') changePw(false);
   else if(act==='admReload') loadAdmin(true);
+  else if(act==='evXls') evXls(a);
+  else if(act==='evRetry') renderEvPanel();
+  else if(act==='toEv'){ const p=$('#evPanel'); if(p) p.scrollIntoView({behavior:'smooth',block:'start'}); }
   else if(act==='admPw') changePw(true);
   else if(act==='admXlsP') admXls('p',a);
   else if(act==='admXlsU') admXls('u',a);
@@ -1804,6 +1852,10 @@ document.addEventListener('change',e=>{
   const t=e.target;
   if(t.matches('[data-ans]')){ setAnswer(+t.dataset.ans, +t.value); return; }
   if(t.id==='onlyTodo'){ refresh(true); return; }
+  if(t.matches('[data-evr]')){ evToggle(+t.dataset.evr,t.checked); return; }
+  if(t.id==='ev-sel'){ evFlush(); EV.sel=t.value; EV.auto=false; renderEvPanel(); return; }
+  if(['ev-sub','ev-st','ev-sort'].includes(t.id)){ EV.f[t.id.slice(3)]=t.value; renderEvTable(); return; }
+  if(t.id==='ev-nr'){ EV.f.notReady=t.checked; renderEvTable(); return; }
   if(t.id==='r-kategori'){ $('#r-kluster').innerHTML=klusterOptions(t.value); return; }
   if(t.id==='p-kategori'){ $('#p-kluster').innerHTML=klusterOptions(t.value); return; }
   if(['af-cat','af-st','af-prov'].includes(t.id)){ AF[t.id.slice(3)]=t.value; renderAdmin(); return; }
@@ -1812,6 +1864,7 @@ document.addEventListener('change',e=>{
 let _qt=null;
 document.addEventListener('input',e=>{
   const t=e.target;
+  if(t.id==='ev-q'){ clearTimeout(_qt); _qt=setTimeout(()=>{EV.f.q=t.value; renderEvTable();},220); return; }
   if(t.id==='af-q'||t.id==='uf-q'){ clearTimeout(_qt); _qt=setTimeout(()=>{ if(t.id==='af-q')AF.q=t.value; else UF.q=t.value; const pos=t.selectionStart; renderAdmin(); const n=$('#'+t.id); if(n){n.focus(); try{n.setSelectionRange(pos,pos);}catch(x){}} },250); return; }
   if(t.closest('#view-identitas')){ clearTimeout(window.__it); window.__it=setTimeout(()=>{readIdent(); if(S&&S.saved) touch();},500); }
 });
@@ -1819,6 +1872,138 @@ document.addEventListener('submit',e=>{ if(e.target.id==='fLogin') doLogin(e); e
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(!$('#modal').classList.contains('hidden')) $('#mNo').click(); else if(document.body.classList.contains('preview')){ document.body.classList.remove('preview'); $('#report').classList.remove('pdfx'); } }});
 window.addEventListener('beforeprint',()=>{ const r=$('#report'); if(r) r.classList.add('pdfx'); });
 window.addEventListener('afterprint',()=>{ if(!document.body.classList.contains('preview')) $('#report').classList.remove('pdfx'); });
+
+/* =====================================================================
+   PETA BUKTI DUKUNG & BOBOT POTENSIAL (dasbor pengguna)
+   Bobot potensial = poin indikator × (nilai skor tertinggi − nilai saat ini)
+   ===================================================================== */
+const EV={sel:null,auto:true,cache:{},loading:null,f:{bobot:'all',sub:'',st:'',q:'',notReady:false,sort:'pot'}};
+const BOBOT=[{k:'tinggi',n:'Tinggi',d:'≥ 120 poin',c:'#b5523b'},{k:'sedang',n:'Sedang',d:'50–119 poin',c:'#d39a2c'},{k:'rendah',n:'Rendah',d:'1–49 poin',c:'#4a9a58'},{k:'maks',n:'Tercapai',d:'skor maks',c:'#8f978f'}];
+function bobotOf(pot){return pot>=120?BOBOT[0]:pot>=50?BOBOT[1]:pot>0.04?BOBOT[2]:BOBOT[3];}
+const EVSTAT={belum:['Belum diisi','c-todo'],naik:['Bisa ditingkatkan','c-todo'],kunci:['Terkunci (bersyarat)','c-na'],maks:['Sudah maksimal','c-ok']};
+function evKinds(t){
+  const s=' '+String(t||'').toLowerCase()+' ', k=[];
+  if(/[\s(](sk|surat|dokumen|laporan|notulen|daftar|rekap|rekapitulasi|program kerja|kebijakan|hasil penghitungan|rencana|pedoman|sop|berita acara|piagam|sertifikat|data|instrumen|kuesioner)[\s,.;:)]/.test(s)) k.push(['Dokumen','#1f5f73']);
+  if(/foto|fisik|gambar|dokumentasi/.test(s)) k.push(['Foto/Fisik','#8a6d3b']);
+  if(/link|tautan|video|website|laman|media sosial|medsos|instagram|youtube|elektronik|tangkapan layar|screenshot|aplikasi|daring|online/.test(s)) k.push(['Elektronik','#6b4a8a']);
+  return k;
+}
+function evState(){
+  if(!EV.sel) return null;
+  if(EV.sel.startsWith('sim:')){ const cat=EV.sel.slice(4); return EV.cache[EV.sel]||(EV.cache[EV.sel]={id:EV.sel,cat,mode:'sim',idn:{},ans:{},ch:{},ev:{},sub:0}); }
+  if(S && S.id===EV.sel && S.mode==='user') return S;
+  return EV.cache[EV.sel]||null;
+}
+function evRows(st){
+  const res=compute(st), C=CATS[st.cat];
+  return res.rows.map(r=>{
+    let stt, maxN;
+    if(r.st==='ok'){ maxN=r.maxN; stt = r.nilai>=r.maxN-1e-9?'maks':'naik'; }
+    else if(r.st==='todo'){ maxN=r.maxN; stt='belum'; }
+    else if(r.st==='choose'||r.st==='wait'){ maxN=1; stt='belum'; }
+    else if(r.st==='zero'){ maxN=1; stt='naik'; }
+    else { maxN=1; stt='kunci'; }
+    const pot=Math.max(0,r.p*maxN-r.got);
+    return {r,stt,maxN,pot,dIdx:pot/(10000-C.min)*100,bob:bobotOf(pot),sub:C.subs.find(s=>s.k===r.s),kinds:evKinds(r.bk),ready:!!(st.ev&&st.ev[r.no])};
+  });
+}
+function evFiltered(st){
+  const all=evRows(st), q=EV.f.q.trim().toLowerCase();
+  const base=all.filter(x=>(!EV.f.sub||x.r.s===EV.f.sub)&&(!EV.f.st||x.stt===EV.f.st)&&(!EV.f.notReady||!x.ready)&&(!q||(x.r.no+' '+x.r.t+' '+(x.r.bk||'')).toLowerCase().includes(q)));
+  const rows=base.filter(x=>EV.f.bobot==='all'||x.bob.k===EV.f.bobot);
+  rows.sort(EV.f.sort==='pot'?(a,b)=>b.pot-a.pot||a.r.no-b.r.no:(a,b)=>a.r.no-b.r.no);
+  return {all,base,rows};
+}
+function evSelOptions(){
+  let o=DASH.list.map(p=>`<option value="${esc(p.id)}" ${EV.sel===p.id?'selected':''}>${esc((p.lembaga||'').slice(0,42))} · ${esc(p.periode||'—')} · ${p.status==='Lengkap'?'indeks '+fmt(p.indeks):p.kelengkapan+'% terisi'}</option>`).join('');
+  o+='<optgroup label="Simulasi (semua indikator dianggap belum diisi)">'+Object.keys(CATS).map(k=>`<option value="sim:${k}" ${EV.sel==='sim:'+k?'selected':''}>Simulasi — ${esc(CATS[k].label)}</option>`).join('')+'</optgroup>';
+  return o;
+}
+function renderEvPanel(){
+  const box=$('#evPanel'); if(!box||!DASH) return;
+  const stale = !EV.sel || (!EV.sel.startsWith('sim:') && !DASH.list.some(p=>p.id===EV.sel)) || (EV.auto && EV.sel.startsWith('sim:') && DASH.list.length);
+  if(stale){ EV.sel = DASH.list[0] ? DASH.list[0].id : 'sim:'+(CATS[DASH.user.kategori]?DASH.user.kategori:'kantor'); EV.auto=true; }
+  const st=evState(); const cat=st?st.cat:(DASH.list.find(p=>p.id===EV.sel)||{}).kategori||'kantor';
+  if(EV.f.sub && !CATS[cat].subs.some(s=>s.k===EV.f.sub)) EV.f.sub='';
+  box.innerHTML=`<div class="sec-h" style="margin-bottom:12px"><div><span class="eyebrow">Persiapan verifikasi</span><h3 style="margin:2px 0 0;font-size:18px">Peta Bukti Dukung & Bobot Potensial</h3><p class="sub" style="margin:4px 0 0">Bukti yang perlu dipenuhi untuk setiap indikator, lengkap dengan <b>bobot potensial</b>: tambahan poin bila indikator mencapai skor tertingginya. Fokuskan persiapan pada bobot <b style="color:#b5523b">Tinggi</b>.</p></div>
+    <div class="ev-pick"><label for="ev-sel">Dasar perhitungan</label><select id="ev-sel">${evSelOptions()}</select></div></div>
+    <div class="ev-chips" role="group" aria-label="Filter bobot potensial">${[{k:'all',n:'Semua',d:'',c:'#1f5130'}].concat(BOBOT).map(b=>`<button type="button" data-evb="${b.k}" class="${EV.f.bobot===b.k?'on':''}" style="--bc:${b.c}"><i></i>${b.n}${b.d?` <small>${b.d}</small>`:''}<span data-evc="${b.k}">0</span></button>`).join('')}</div>
+    <div class="filters" style="margin-top:10px">
+      <input id="ev-q" placeholder="Cari nomor, indikator, atau bukti…" value="${esc(EV.f.q)}">
+      <select id="ev-sub"><option value="">Semua subdimensi</option>${CATS[cat].subs.map(s=>`<option value="${s.k}" ${EV.f.sub===s.k?'selected':''}>${esc(s.n)}</option>`).join('')}</select>
+      <select id="ev-st"><option value="">Semua status</option>${Object.entries(EVSTAT).map(([k,[n]])=>`<option value="${k}" ${EV.f.st===k?'selected':''}>${n}</option>`).join('')}</select>
+      <select id="ev-sort"><option value="pot" ${EV.f.sort==='pot'?'selected':''}>Urut: potensi terbesar</option><option value="no" ${EV.f.sort==='no'?'selected':''}>Urut: nomor indikator</option></select>
+      <label class="toggle"><input type="checkbox" id="ev-nr" ${EV.f.notReady?'checked':''}> Hanya bukti belum siap</label>
+      <button class="btn btn-soft btn-sm" data-act="evXls">⬇ Unduh Excel</button>
+    </div>
+    <div id="evSum"></div><div id="evTable"></div>`;
+  if(!st){ $('#evTable').innerHTML='<div class="loader">Memuat jawaban penilaian…</div>'; evLoad(EV.sel); return; }
+  renderEvTable();
+}
+async function evLoad(id){
+  if(EV.loading===id) return; EV.loading=id;
+  try{ const j=await api('getPenilaian',{id}); EV.cache[id]=fromServer(j.p,'user'); }
+  catch(e){ EV.loading=null; if(EV.sel===id && $('#evTable')) $('#evTable').innerHTML=`<div class="empty-state"><p>${esc(e.message)}</p><button class="btn btn-ghost btn-sm" data-act="evRetry">Coba lagi</button></div>`; return; }
+  EV.loading=null; if(EV.sel===id && current==='dasbor') renderEvPanel();
+}
+function renderEvSum(st,F){
+  const {all,base,rows}=F||evFiltered(st);
+  $$('[data-evc]').forEach(el=>{const k=el.dataset.evc; el.textContent=k==='all'?base.length:base.filter(x=>x.bob.k===k).length;});
+  const res=compute(st), potSum=rows.reduce((s,x)=>s+x.pot,0);
+  const now=indeksOf(res.total,st.cat), nxt=indeksOf(Math.min(10000,res.total+potSum),st.cat), pn=predOf(nxt);
+  const ready=all.filter(x=>x.ready).length, sim=st.mode==='sim';
+  $('#evSum').innerHTML=`<div class="ev-sum">
+      <div><small>Indikator ditampilkan</small><b>${rows.length}</b><span>dari ${all.length} indikator</span></div>
+      <div><small>Total bobot potensial</small><b>+${fmt0(r1(potSum))}</b><span>poin dari indikator yang ditampilkan</span></div>
+      <div><small>Indeks bila semuanya tercapai</small><b><span style="color:${predOf(now).c}">${fmt(now)}</span> → <span style="color:${pn.c}">${fmt(nxt)}</span></b><span>${pn.n}${nxt>=65.1&&now<65.1?' · melewati ambang 65,1':''}</span></div>
+      <div><small>Bukti siap</small><b>${ready}/${all.length}</b><span>${sim?'simulasi — tidak disimpan':'checklist tersimpan di akun'}</span></div></div>
+    ${sim?'<p class="banner info" style="margin:0 0 10px;font-size:13px">Mode simulasi: semua indikator dianggap belum diisi sehingga bobot potensialnya penuh. Pilih salah satu penilaian Anda pada kotak <b>Dasar perhitungan</b> untuk melihat potensi berdasarkan jawaban sebenarnya dan menyimpan checklist bukti.</p>':''}`;
+}
+function renderEvTable(){
+  const st=evState(); if(!st||!$('#evTable')) return;
+  const F=evFiltered(st); renderEvSum(st,F);
+  const {all,rows}=F, sim=st.mode==='sim';
+  if(!rows.length){ $('#evTable').innerHTML='<div class="empty-state"><p>Tidak ada indikator yang cocok dengan filter ini.</p></div>'; return; }
+  const maxPot=Math.max(1,...all.map(x=>x.pot));
+  $('#evTable').innerHTML=`<div class="dt-wrap ev-wrap"><table class="dt ev"><thead><tr><th class="num">No</th><th>Indikator</th><th class="num">Poin</th><th class="num">Skor<br>kini → maks</th><th>Bobot potensial</th><th>Bukti dukung yang perlu dipenuhi</th><th style="text-align:center">Siap</th></tr></thead><tbody>${rows.map(x=>{
+      const r=x.r, t0=r.t.split(/\s*Rumus\s*:/)[0], sh=t0.length>160?t0.slice(0,160).replace(/\s\S*$/,'')+'…':t0, mx=Math.round(x.maxN*5), bk=r.bk||'';
+      return `<tr class="${x.ready?'ready':''}"><td class="num"><b>${r.no}</b></td>
+        <td class="ev-ind"><span class="ev-sub" style="color:${SUBCOL[r.s]}">${esc(SUBSHORT[r.s])}</span><span title="${esc(t0)}">${esc(sh)}</span><br><span class="chip ${EVSTAT[x.stt][1]}" style="margin-top:6px">${EVSTAT[x.stt][0]}</span></td>
+        <td class="num">${r.p}</td>
+        <td class="num" style="white-space:nowrap">${r.score?`<span class="sc-dot" style="background:${SCOL[r.score]}">${r.score}</span>`:'<span class="sc-dot" style="background:#c9c3b6">–</span>'} → <span class="sc-dot" style="background:${SCOL[mx]||'#17695b'}">${mx}</span></td>
+        <td class="ev-pot"><span class="pchip" style="background:${x.bob.c}">${x.bob.n}</span><b>+${fmt0(r1(x.pot))} <small style="display:inline">poin</small></b><small>≈ +${fmt(x.dIdx,2)} indeks</small><span class="mini"><i style="width:${(x.pot/maxPot*100).toFixed(0)}%;background:${x.bob.c}"></i></span></td>
+        <td class="ev-bk">${x.kinds.map(k=>`<span class="kb" style="--kc:${k[1]}">${k[0]}</span>`).join('')}<div class="bkt">${esc(bk||'— rubrik tidak mencantumkan rincian bukti untuk indikator ini.')}</div>${bk.length>230?'<button type="button" class="more" data-evmore>Selengkapnya ▾</button>':''}</td>
+        <td style="text-align:center"><input type="checkbox" data-evr="${r.no}" ${x.ready?'checked':''} ${sim?'disabled title="Pilih penilaian Anda untuk menyimpan checklist"':''} aria-label="Bukti indikator ${r.no} siap"></td></tr>`;}).join('')}</tbody></table></div>
+    <p class="muted-note" style="margin:8px 2px 0">Bobot potensial = poin indikator × (nilai skor tertinggi − nilai skor saat ini); indikator yang belum diisi dihitung dari nol. Kategori: <b>Tinggi</b> ≥ 120 poin · <b>Sedang</b> 50–119 · <b>Rendah</b> 1–49 · <b>Tercapai</b> = sudah skor maksimal. Indikator <i>terkunci</i> terbuka bila indikator induknya memenuhi syarat. Jenis bukti (Dokumen, Foto/Fisik, Elektronik) dideteksi otomatis dari teks rubrik KMA 1215/2026.</p>`;
+}
+let evSaveT=null, evSaveP=null;
+function evSaveCached(st){
+  clearTimeout(evSaveT);
+  evSaveT=setTimeout(()=>{ evSaveT=null; evSaveP=api('savePenilaian',{p:buildPayload(st)}).then(()=>toast('Checklist bukti tersimpan.',1600)).catch(e=>toast('Checklist belum tersimpan: '+e.message,4000)).finally(()=>{evSaveP=null;}); },1200);
+}
+async function evFlush(){ if(evSaveT){ clearTimeout(evSaveT); evSaveT=null; const st=evState(); if(st&&st.mode==='user'&&st!==S) evSaveP=api('savePenilaian',{p:buildPayload(st)}).catch(()=>{}); } if(evSaveP) await evSaveP; }
+function evToggle(no,on){
+  const st=evState(); if(!st||st.mode==='sim') return;
+  st.ev=st.ev||{}; if(on) st.ev[no]=1; else delete st.ev[no];
+  if(st===S) touch(); else evSaveCached(st);
+  const tr=document.querySelector(`[data-evr="${no}"]`); if(tr) tr.closest('tr').classList.toggle('ready',on);
+  if(EV.f.notReady) renderEvTable(); else renderEvSum(st);
+}
+async function evXls(btn){
+  const st=evState(); if(!st) return;
+  return withBusy(btn, async()=>{
+    await loadScript(LIB.xlsx,'XLSX');
+    const {rows}=evFiltered(st), C=CATS[st.cat], res=compute(st);
+    const bob=EV.f.bobot==='all'?'Semua':(BOBOT.find(b=>b.k===EV.f.bobot)||{}).n;
+    const head=['No','Subdimensi','Dimensi','Indikator','Poin','Skor saat ini','Skor maksimum','Bobot potensial (poin)','≈ Tambahan indeks','Kategori bobot','Status','Jenis bukti (terdeteksi)','Bukti dukung yang perlu dipenuhi','Bukti siap'];
+    const a=[['PETA BUKTI DUKUNG & BOBOT POTENSIAL'],['Aplikasi','Kalkulator Indeks Ekoteologi | Berdasarkan KMA 1215/2026 | BDK Semarang'],['Kategori',C.label],['Lembaga',st.idn.lembaga||'(simulasi)'],['Periode',st.idn.periode||'—'],['Indeks saat ini',r1(indeksOf(res.total,st.cat))],
+      ['Filter',`Bobot: ${bob} · Subdimensi: ${EV.f.sub?SUBSHORT[EV.f.sub]:'semua'} · Status: ${EV.f.st?EVSTAT[EV.f.st][0]:'semua'}${EV.f.notReady?' · hanya bukti belum siap':''}${EV.f.q?' · cari: '+EV.f.q:''}`],['Total bobot potensial (poin)',r1(rows.reduce((s,x)=>s+x.pot,0))],[],head];
+    rows.forEach(x=>a.push([x.r.no,x.sub.n,x.sub.d,x.r.t,x.r.p,x.r.score||'',Math.round(x.maxN*5),r1(x.pot),Math.round(x.dIdx*100)/100,x.bob.n,EVSTAT[x.stt][0],x.kinds.map(k=>k[0]).join(', '),x.r.bk||'',x.ready?'Ya':'Belum']));
+    const ws=XLSX.utils.aoa_to_sheet(a); xlsCols(ws,[5,26,8,70,7,10,10,14,12,12,20,22,80,10]); ws['!autofilter']={ref:'A10:N'+a.length};
+    const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'Peta Bukti');
+    XLSX.writeFile(wb,`Peta-Bukti-Ekoteologi_${slug(st.idn.lembaga||C.label)}_${today()}.xlsx`); toast('Peta bukti diunduh (Excel).');
+  }).catch(e=>toast('Gagal membuat Excel: '+e.message,5000));
+}
 
 /* ---------- start ---------- */
 (function init(){
