@@ -457,7 +457,7 @@ footer b{color:var(--ink)}
 .pen .pi b{display:block;font-family:var(--serif);font-size:24px;line-height:1.1}
 .pen .pa{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .st-badge{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;letter-spacing:.03em;text-transform:uppercase;vertical-align:1px}
-.st-Lengkap{background:#e3f1df;color:#256b36}.st-Draf{background:#fbefd6;color:#8a5a09}
+.st-Lengkap,.st-Final{background:#e3f1df;color:#256b36}.st-Draf{background:#fbefd6;color:#8a5a09}.st-Siap{background:#e6eef8;color:#1f4f7a}
 .st-Aktif{background:#e3f1df;color:#256b36}.st-Nonaktif{background:#f4e2dd;color:#94402d}
 .empty-state{text-align:center;padding:34px 20px;color:var(--ink-2)}
 .empty-state svg{width:54px;height:54px;color:var(--sprout);margin-bottom:8px}
@@ -514,6 +514,16 @@ footer b{color:var(--ink)}
 .save-st.error{background:#f8e7e2;color:#94402d;cursor:pointer}
 .save-st.guest{background:#fbefd6;color:#8a5a09}
 .save-st.dirty{background:#f3efe6;color:#6c675c}
+
+/* ---------- RIWAYAT & PILIHAN ---------- */
+.choose{display:grid;gap:8px;margin-top:14px}
+.choose .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:normal;text-align:left;padding:12px 14px}
+.choose .btn small{font-weight:500;font-size:12.5px;opacity:.85}
+.old-drafts{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+.old-drafts summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--forest-2)}
+.pen-sm{padding:10px 14px;background:#fcfbf7}
+.pen-sm .ci{width:38px;height:38px}
+.dt.hist td small{display:block}
 
 /* ---------- PETA BUKTI DUKUNG ---------- */
 .ev-panel{scroll-margin-top:80px}
@@ -948,7 +958,7 @@ body.preview .report{width:210mm;min-height:297mm;margin:0 auto;border-radius:2p
    Tanpa GAS_URL: Mode Tamu tetap berjalan; fitur akun & admin nonaktif.
    ===================================================================== */
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbxaRjd89YzBBRHWgasiPI8OGbe_ys_ecpvJ4pbk6I7pN7EDYPSq-C_XmSl5mt99bkzm0w/exec';   // contoh: 'https://script.google.com/macros/s/AKfycb.../exec'
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const LIB = {
   pdf:  'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
   xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
@@ -1044,7 +1054,7 @@ async function api(action,data={}){
   try{ res=await fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,token:AUTH&&AUTH.token},data)),redirect:'follow'}); }
   catch(e){ throw new Error('Tidak dapat terhubung ke server. Periksa koneksi internet.'); }
   try{ j=await res.json(); }catch(e){ throw new Error('Respons server tidak valid. Pastikan Web App di-deploy dengan akses "Siapa saja".'); }
-  if(!j.ok){ const e=new Error(j.error||'Terjadi kesalahan.'); e.code=j.code; if(j.code==='AUTH') endSession(true); throw e; }
+  if(!j.ok){ const e=new Error(j.error||'Terjadi kesalahan.'); e.code=j.code; e.data=j; if(j.code==='AUTH') endSession(true); throw e; }
   return j;
 }
 function endSession(expired){
@@ -1062,7 +1072,7 @@ async function logout(){
 
 /* ---------- state penilaian ---------- */
 function newState(cat,mode){
-  const st={id:genId(),cat:cat||null,mode:mode||'guest',idn:{tanggal:today(),periode:'Penilaian awal (baseline)'},ans:{},ch:{},ev:{},sub:0,status:'Draf',saved:false,readonly:false};
+  const st={id:genId(),cat:cat||null,mode:mode||'guest',idn:{tanggal:today(),periode:'Penilaian awal (baseline)'},ans:{},ch:{},ev:{},sub:0,status:'Draf',saved:false,readonly:false,rev:0};
   if(mode==='user' && AUTH && AUTH.user){
     const u=AUTH.user; st.cat = cat || (CATS[u.kategori]?u.kategori:null);
     Object.assign(st.idn,{lembaga:u.lembaga||'',provinsi:u.provinsi||'',kabkota:u.kabkota||'',nama:u.nama||'',jabatan:u.jabatan||''});
@@ -1072,25 +1082,65 @@ function newState(cat,mode){
 }
 function fromServer(p,mode){
   const ans={}; Object.entries(p.ans||{}).forEach(([k,v])=>ans[k]=Number(v));
-  return {id:p.id,cat:p.cat,mode,idn:p.idn||{},ans,ch:p.ch||{},ev:p.ev||{},sub:Number(p.sub)||0,status:p.status||'Draf',saved:true,readonly:mode==='admin',owner:p.email,updated:p.updated,archSig:p.archSig||''};
+  return {id:p.id,cat:p.cat,mode,idn:p.idn||{},ans,ch:p.ch||{},ev:p.ev||{},sub:Number(p.sub)||0,status:p.status||'Draf',saved:true,readonly:mode==='admin'||p.status==='Final',owner:p.email,updated:p.updated,submitted:p.submitted||'',rev:Number(p.rev)||0,archSig:p.archSig||''};
 }
 
 /* ---------- penyimpanan progres (khusus akun) ---------- */
 let saveTimer=null, dirty=false, savingP=null, lastSaved=null, saveErr='';
+/* cadangan lokal per penilaian akun — pengaman bila penyimpanan ke server gagal */
+const BAK='indeksEkoteologi.bak.';
+function writeBak(st){ try{ localStorage.setItem(BAK+st.id,JSON.stringify({ans:st.ans,ch:st.ch,idn:st.idn,sub:st.sub,ev:st.ev,rev:st.rev||0,cat:st.cat,at:Date.now()})); }catch(e){} }
+function readBak(id){ try{ return JSON.parse(localStorage.getItem(BAK+id)||'null'); }catch(e){ return null; } }
+function clearBak(id){ try{ localStorage.removeItem(BAK+id); }catch(e){} }
+let errToastAt=0;
 function touch(){
   if(!S || S.mode!=='user' || S.readonly) return;
-  dirty=true; setSaveSt('dirty'); clearTimeout(saveTimer); saveTimer=setTimeout(()=>saveNow(),1500);
+  dirty=true; writeBak(S); setSaveSt('dirty'); clearTimeout(saveTimer); saveTimer=setTimeout(()=>saveNow(),1500);
 }
 async function saveNow(){
-  if(!S || S.mode!=='user' || !S.cat || S.readonly) return true;
+  if(!S || S.mode!=='user' || !S.cat || S.readonly || conflictOpen) return true;
   clearTimeout(saveTimer);
   if(savingP){ await savingP; if(!dirty) return true; }
   dirty=false; setSaveSt('saving');
   const st=S; const p=buildPayload(st);
-  savingP = api('savePenilaian',{p}).then(j=>{ st.status=j.status; st.saved=true; lastSaved=new Date(); saveErr=''; if(S===st) setSaveSt(dirty?'dirty':'saved'); if(DASH) DASH.stale=true; return true; })
-    .catch(e=>{ if(S===st){ dirty=true; saveErr=e.message; setSaveSt('error'); } return false; })
+  savingP = api('savePenilaian',{p}).then(j=>{ st.status=j.status; st.rev=j.rev; st.force=false; st.saved=true; st.updated=j.updated; lastSaved=new Date(); saveErr=''; if(S===st){ setSaveSt(dirty?'dirty':'saved'); if(!dirty) clearBak(st.id); } if(DASH) DASH.stale=true; return true; })
+    .catch(e=>{
+      if(S!==st) return false;
+      dirty=true; saveErr=e.message; setSaveSt('error');
+      if(e.code==='CONFLICT'){ handleConflict(st,(e.data&&e.data.server)||{}); return false; }
+      if(e.code==='FINAL'){ dirty=false; st.status='Final'; st.readonly=true; clearBak(st.id); toast('Penilaian ini sudah final dan terkunci.',4000); go('hasil'); return false; }
+      if(Date.now()-errToastAt>20000){ errToastAt=Date.now(); toast('Gagal menyimpan ke server ('+e.message+'). Jawaban aman di perangkat ini dan akan dicoba lagi otomatis.',5500); }
+      clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ if(dirty) saveNow(); },15000);
+      return false; })
     .finally(()=>{ savingP=null; });
   return savingP;
+}
+/* pilihan dengan beberapa tombol (Esc/Batal = tidak memilih) */
+function choose(title,html,opts){
+  return new Promise(res=>{
+    const m=$('#modal'), by=$('#mYes'), bn=$('#mNo');
+    $('.box',m).classList.add('wide'); $('#mTitle').textContent=title;
+    $('#mText').innerHTML=html+'<div class="choose">'+opts.map((o,i)=>`<button type="button" class="btn ${o.primary?'btn-primary':'btn-ghost'}" data-ci="${i}"><b>${esc(o.label)}</b>${o.hint?`<small>${esc(o.hint)}</small>`:''}</button>`).join('')+'</div>';
+    by.style.display='none'; bn.style.display=''; bn.textContent='Batal';
+    m.classList.remove('hidden');
+    const close=v=>{ m.classList.add('hidden'); by.style.display=''; $('.box',m).classList.remove('wide'); bn.onclick=null; $('#mText').onclick=null; res(v); };
+    bn.onclick=()=>close(null);
+    $('#mText').onclick=e=>{ const b=e.target.closest('[data-ci]'); if(b) close(opts[+b.dataset.ci].value); };
+  });
+}
+let conflictOpen=false;
+async function handleConflict(st,srv){
+  if(conflictOpen) return; conflictOpen=true; clearTimeout(saveTimer);
+  const mine=Object.keys(st.ans).length;
+  const v=await choose('Ada versi lain di server',`<p style="margin:0 0 6px">Penilaian <b>${esc(st.idn.lembaga||'')}</b> telah disimpan dari tab atau perangkat lain pada <b>${dtf(srv.updated,true)}</b> — berisi <b>${srv.jawaban??srv.terisi??'?'}</b> jawaban (${srv.kelengkapan??'?'}% terisi).</p><p style="margin:0">Versi di layar ini berisi <b>${mine}</b> jawaban. Pilih versi yang dipakai agar tidak ada data yang tertimpa tanpa sengaja.</p>`,
+    [{label:'Muat versi server',hint:'Ganti isian di layar ini dengan data server',value:'server',primary:(srv.jawaban||0)>=mine},{label:'Pakai versi layar ini',hint:'Timpa data server dengan isian di layar ini',value:'local',primary:(srv.jawaban||0)<mine}]);
+  conflictOpen=false;
+  if(v==='server'){
+    try{ const j=await api('getPenilaian',{id:st.id}); const ns=fromServer(j.p,'user'); clearBak(st.id); dirty=false;
+      if(S===st){ S=ns; EV.cache[ns.id]=ns; if(current==='nilai') refresh(true); else if(current==='hasil') renderResult(); setSaveSt('idle'); }
+      toast('Versi server dimuat.'); }catch(e){ toast(e.message,4000); }
+  } else if(v==='local'){ st.force=true; dirty=true; saveNow(); }
+  else { setSaveSt('error'); saveErr='Konflik versi belum diselesaikan — ketuk untuk memilih.'; }
 }
 function setSaveSt(state){
   if(!S) return; const els=$$('[data-ss]'); if(!els.length) return;
@@ -1155,7 +1205,7 @@ function compute(st=S){
 }
 function buildPayload(st){
   const res=compute(st), C=CATS[st.cat]; const subs={}; C.subs.forEach(s=>subs[s.k]=r1(res.subs[s.k].got));
-  return {id:st.id,cat:st.cat,versi:APP_VERSION,idn:st.idn,ans:st.ans,ch:st.ch,ev:st.ev||{},sub:st.sub,
+  return {id:st.id,cat:st.cat,versi:APP_VERSION,rev:st.rev||0,force:!!st.force,idn:st.idn,ans:st.ans,ch:st.ch,ev:st.ev||{},sub:st.sub,
     hasil:{total:r1(res.total),indeks:res.idxR,kelengkapan:res.complete?100:Math.min(99,Math.floor(res.pct)),terisi:res.answered,berlaku:res.answered+res.pending,sub:subs,dim:{I:r1(res.dims.I),II:r1(res.dims.II),III:r1(res.dims.III)}},
     detail: res.complete ? res.rows.map(r=>({no:r.no,sub:r.s,poin:r.p,varian:r.varian,skor:r.score,nilai:r.nilai,diperoleh:r1(r.got),status:{ok:'terisi',na:'tidak berlaku',zero:'nilai 0'}[r.st]||r.st})) : []};
 }
@@ -1254,6 +1304,12 @@ async function startGuest(cat){
 }
 async function startUser(cat){
   if(dirty) await saveNow();
+  const d=DASH&&DASH.list.find(p=>p.status!=='Final');
+  if(d){
+    const v=await choose('Masih ada draf berjalan',`<p style="margin:0">Draf <b>${esc(d.lembaga||'')}</b> · ${esc(d.periode||'')} (${d.kelengkapan}% terisi, disimpan ${dtf(d.updated,true)}) belum dikirim.</p>`,
+      [{label:'Lanjutkan draf ini',hint:'Disarankan — semua jawaban tersimpan',value:'cont',primary:true},{label:'Buat penilaian baru',hint:'Draf lama tetap tersimpan',value:'new'}]);
+    if(!v) return; if(v==='cont'){ openPen(d.id,'nilai'); return; }
+  }
   keepInEv();
   S=newState(cat||null,'user'); go('identitas');
 }
@@ -1310,8 +1366,8 @@ async function loadDash(){
   catch(e){ if(e.code==='AUTH') return; if(!DASH) box.innerHTML=`<div class="card empty-state" style="margin-top:22px"><h3>Dasbor belum dapat dimuat</h3><p>${esc(e.message)}</p><button class="btn btn-primary" data-act="reloadDash">Coba lagi</button></div>`; else toast(e.message,4000); }
 }
 function trendSVG(list){
-  const pts=list.filter(p=>p.status==='Lengkap').map(p=>({p,t:new Date((p.tanggal||p.updated.slice(0,10))+'T00:00:00').getTime()||new Date(p.updated).getTime()})).sort((a,b)=>a.t-b.t).slice(-12);
-  if(!pts.length) return '<div class="empty-state" style="padding:24px 10px"><p>Grafik tren muncul setelah ada penilaian berstatus <b>Lengkap</b>.</p></div>';
+  const pts=list.filter(p=>p.status==='Final').map(p=>({p,t:new Date((p.tanggal||p.updated.slice(0,10))+'T00:00:00').getTime()||new Date(p.updated).getTime()})).sort((a,b)=>a.t-b.t).slice(-12);
+  if(!pts.length) return '<div class="empty-state" style="padding:24px 10px"><p>Grafik tren muncul setelah ada penilaian berstatus <b>Final</b> (sudah dikirim).</p></div>';
   const W=560,H=230,L=36,Rr=14,T=14,B=44,iw=W-L-Rr,ih=H-T-B;
   const PADX=34; const x=i=>pts.length===1?L+iw/2:L+PADX+i*(iw-2*PADX)/(pts.length-1), y=v=>T+ih*(1-v/100);
   let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Tren indeks">`;
@@ -1328,26 +1384,33 @@ function subBars(sub,cat){
   return '<div class="bars">'+subs.map(s=>{const g=(sub||{})[s.k]||0,pc=g/s.m*100;return `<div class="bar-row"><span class="bt2" title="${esc(s.n)}">${esc(SUBSHORT[s.k])}</span><span class="bb"><i style="width:${pc.toFixed(1)}%;background:${SUBCOL[s.k]}"></i></span><span class="bv">${fmt(pc,0)}%</span></div>`;}).join('')+'</div>';
 }
 function renderDash(){
-  const u=DASH.user, L=DASH.list; const done=L.filter(p=>p.status==='Lengkap');
+  const u=DASH.user, L=DASH.list; const done=L.filter(p=>p.status==='Final').sort((a,b)=>((b.tanggal||'')+b.updated)>((a.tanggal||'')+a.updated)?1:-1);
+  const drafts=L.filter(p=>p.status!=='Final'), cur=drafts[0], others=drafts.slice(1);
   const last=done[0], best=done.reduce((m,p)=>p.indeks>(m?m.indeks:-1)?p:m,null);
   const lp=last?predOf(last.indeks):null;
   let h=`<div class="card dash-head"><span class="avatar">${esc(initials(u.nama))}</span><div class="dh"><h2>Selamat datang, ${esc(u.nama)}</h2><p>${esc(u.lembaga)}${u.provinsi?' · '+esc(u.provinsi):''} · ${esc(u.email)}</p></div>
     <div class="da"><button class="btn btn-primary" data-act="newUser">+ Penilaian Baru</button><button class="btn btn-soft btn-sm" data-act="toEv">📋 Peta Bukti</button><button class="btn btn-ghost btn-sm" data-act="profile">Profil</button><button class="btn btn-ghost btn-sm" data-act="password">Ubah Kata Sandi</button></div></div>
   <div class="kpis">
-    <div class="card kpi"><small>Jumlah penilaian</small><b>${L.length}</b><span>${done.length} lengkap · ${L.length-done.length} draf</span></div>
-    <div class="card kpi"><small>Indeks terakhir (lengkap)</small><b style="color:${lp?lp.c:'inherit'}">${last?fmt(last.indeks):'–'}</b><span>${last?esc(lp.n)+' · '+esc(last.periode||''):'Belum ada penilaian lengkap'}</span></div>
+    <div class="card kpi"><small>Penilaian final</small><b>${done.length}</b><span>${cur?"1 draf sedang berjalan ("+cur.kelengkapan+"%)":"tidak ada draf berjalan"}</span></div>
+    <div class="card kpi"><small>Indeks final terakhir</small><b style="color:${lp?lp.c:'inherit'}">${last?fmt(last.indeks):'–'}</b><span>${last?esc(lp.n)+' · '+esc(last.periode||''):'Belum ada penilaian final'}</span></div>
     <div class="card kpi"><small>Indeks tertinggi</small><b>${best?fmt(best.indeks):'–'}</b><span>${best?esc(best.lembaga):'—'}</span></div>
-    <div class="card kpi"><small>Status ambang Anugerah</small><b style="font-size:20px;color:${last&&last.indeks>=65.1?'#256b36':'#8a5a09'}">${last?(last.indeks>=65.1?'✓ Lolos ≥ 65,1':'Belum 65,1'):'–'}</b><span>${last&&last.indeks<65.1?'kurang ± '+fmt(65.1-last.indeks)+' poin indeks':'berdasarkan penilaian lengkap terakhir'}</span></div>
+    <div class="card kpi"><small>Status ambang Anugerah</small><b style="font-size:20px;color:${last&&last.indeks>=65.1?'#256b36':'#8a5a09'}">${last?(last.indeks>=65.1?'✓ Lolos ≥ 65,1':'Belum 65,1'):'–'}</b><span>${last&&last.indeks<65.1?'kurang ± '+fmt(65.1-last.indeks)+' poin indeks':'berdasarkan penilaian final terakhir'}</span></div>
   </div>`;
-  h+=`<div class="grid2"><div class="card panel trend"><h3>Tren Indeks Ekoteologi</h3><p class="sub">Penilaian berstatus Lengkap, diurutkan menurut tanggal penilaian. Garis putus-putus = ambang 65,1.</p>${trendSVG(L)}</div>
-    <div class="card panel"><h3>Capaian subdimensi</h3><p class="sub">${last?'Penilaian lengkap terakhir: '+esc(last.lembaga)+' ('+esc(last.periode||'')+')':'Tampil setelah ada penilaian lengkap.'}</p>${last?subBars(last.sub,last.kategori):'<div class="empty-state" style="padding:20px"><p>—</p></div>'}</div></div>`;
-  h+=`<div class="card panel" style="margin-top:14px"><div class="sec-h" style="margin-bottom:12px"><div><h3 style="margin:0">Riwayat penilaian</h3><p class="sub" style="margin:2px 0 0">Klik <b>Lanjutkan</b> untuk meneruskan isian; semua perubahan tersimpan otomatis.</p></div><button class="btn btn-soft btn-sm" data-act="reloadDash">↻ Muat ulang</button></div>`;
-  if(!L.length) h+=`<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 19c0-8 6-13 15-13-.5 9-5.5 15-13.5 14.5"/><path d="M6 20c3-4 6.5-7 11-9.5"/></svg><h3>Belum ada penilaian</h3><p>Mulai penilaian pertama lembaga Anda — progres akan tersimpan otomatis.</p><button class="btn btn-primary" data-act="newUser">+ Mulai Penilaian</button></div>`;
-  else h+='<div class="pen-list">'+L.map(p=>{const c=CATS[p.kategori]||CATS.kantor;const pr=predOf(p.indeks);return `<div class="pen">
+  h+=`<div class="grid2"><div class="card panel trend"><h3>Tren Indeks Ekoteologi</h3><p class="sub">Penilaian berstatus Final, diurutkan menurut tanggal penilaian. Garis putus-putus = ambang 65,1.</p>${trendSVG(L)}</div>
+    <div class="card panel"><h3>Capaian subdimensi</h3><p class="sub">${last?'Penilaian final terakhir: '+esc(last.lembaga)+' ('+esc(last.periode||'')+')':'Tampil setelah ada penilaian final.'}</p>${last?subBars(last.sub,last.kategori):'<div class="empty-state" style="padding:20px"><p>—</p></div>'}</div></div>`;
+  const penCard=(p,small)=>{const c=CATS[p.kategori]||CATS.kantor;const pr=predOf(p.indeks);const ready=p.kelengkapan>=100;return `<div class="pen ${small?'pen-sm':''}">
       <span class="ci" style="background:${CATCOL[p.kategori]||'#1f5130'}">${ICON[CATICON[p.kategori]||'office']}</span>
-      <div class="pm"><b>${esc(p.lembaga||c.label)}</b><small>${esc(c.label)} · ${esc(p.periode||'—')} · ${esc(p.tanggal?dtf(p.tanggal+'T00:00:00'):'—')}</small><div class="prog"><i style="width:${p.kelengkapan}%"></i></div><small><span class="st-badge st-${esc(p.status)}">${esc(p.status)}</span> ${p.kelengkapan}% terisi · diperbarui ${dtf(p.updated,true)}</small></div>
-      <div class="pi"><b style="color:${pr.c}">${fmt(p.indeks)}</b><span class="pchip" style="background:${pr.c}">${esc(p.predikat||pr.n)}</span></div>
-      <div class="pa"><button class="btn btn-primary btn-sm" data-open="${esc(p.id)}" data-to="nilai">${p.status==='Lengkap'?'Ubah':'Lanjutkan'}</button><button class="btn btn-ghost btn-sm" data-open="${esc(p.id)}" data-to="hasil">Hasil</button><button class="btn btn-ghost btn-sm" data-del="${esc(p.id)}" title="Hapus" aria-label="Hapus">🗑</button></div></div>`;}).join('')+'</div>';
+      <div class="pm"><b>${esc(p.lembaga||c.label)}</b><small>${esc(c.label)} · ${esc(p.periode||'—')} · ${esc(p.tanggal?dtf(p.tanggal+'T00:00:00'):'—')}</small><div class="prog"><i style="width:${p.kelengkapan}%"></i></div><small><span class="st-badge ${ready?'st-Siap':'st-Draf'}">${ready?'Siap dikirim':'Draf'}</span> ${p.kelengkapan}% terisi · disimpan ${dtf(p.updated,true)}</small></div>
+      <div class="pi"><b style="color:${pr.c}">${fmt(p.indeks)}</b><small style="display:block;color:var(--ink-3);font-size:11.5px">indeks sementara</small></div>
+      <div class="pa"><button class="btn btn-primary btn-sm" data-open="${esc(p.id)}" data-to="nilai">Lanjutkan</button><button class="btn btn-ghost btn-sm" data-open="${esc(p.id)}" data-to="hasil">${ready?'Periksa & Kirim':'Hasil'}</button><button class="btn btn-ghost btn-sm" data-del="${esc(p.id)}" title="Hapus draf" aria-label="Hapus draf">🗑</button></div></div>`;};
+  h+=`<div class="card panel" style="margin-top:14px"><div class="sec-h" style="margin-bottom:12px"><div><h3 style="margin:0">Penilaian berjalan</h3><p class="sub" style="margin:2px 0 0">Draf terakhir Anda — semua perubahan tersimpan otomatis. Setelah lengkap, buka <b>Hasil</b> lalu <b>Kirim & Finalkan</b>.</p></div><button class="btn btn-soft btn-sm" data-act="reloadDash">↻ Muat ulang</button></div>`;
+  if(cur) h+=penCard(cur,false);
+  else h+=`<div class="empty-state" style="padding:22px 10px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 19c0-8 6-13 15-13-.5 9-5.5 15-13.5 14.5"/><path d="M6 20c3-4 6.5-7 11-9.5"/></svg><h3>Tidak ada draf berjalan</h3><p>${done.length?'Mulai penilaian periode berikutnya, atau salin penilaian final terakhir sebagai titik awal.':'Mulai penilaian pertama lembaga Anda — progres tersimpan otomatis.'}</p><button class="btn btn-primary" data-act="newUser">+ Penilaian Baru</button>${done.length?` <button class="btn btn-ghost" data-copy="${esc(done[0].id)}">Salin penilaian final terakhir</button>`:''}</div>`;
+  if(others.length) h+=`<details class="old-drafts"><summary>Draf lain yang tersimpan (${others.length}) — tampilkan</summary><p class="muted-note" style="margin:6px 0 10px">Draf lama tetap tersimpan. Lanjutkan bila isiannya lebih lengkap, atau hapus agar dasbor rapi.</p><div class="pen-list">${others.map(p=>penCard(p,true)).join('')}</div></details>`;
+  h+='</div>';
+  h+=`<div class="card panel" style="margin-top:14px"><div class="sec-h" style="margin-bottom:12px"><div><h3 style="margin:0">Riwayat penilaian final</h3><p class="sub" style="margin:2px 0 0">Penilaian yang sudah dikirim — terkunci dan menjadi dasar grafik tren.</p></div></div>`;
+  if(!done.length) h+='<div class="empty-state" style="padding:18px 10px"><p>Belum ada penilaian final. Penilaian yang sudah dikirim akan tercatat di sini.</p></div>';
+  else h+=`<div class="dt-wrap"><table class="dt hist"><thead><tr><th>Tanggal penilaian</th><th>Periode</th><th>Lembaga</th><th class="num">Total poin</th><th class="num">Indeks</th><th>Predikat</th><th>Dikirim</th><th style="text-align:right">Aksi</th></tr></thead><tbody>${done.map(p=>{const pr=predOf(p.indeks);return `<tr><td>${esc(p.tanggal?dtf(p.tanggal+'T00:00:00'):'—')}</td><td>${esc(p.periode||'—')}</td><td><b>${esc(p.lembaga)}</b><small>${esc((CATS[p.kategori]||{label:''}).label)}</small></td><td class="num">${fmt0(p.total)}</td><td class="num"><b style="color:${pr.c}">${fmt(p.indeks)}</b></td><td><span class="pchip" style="background:${pr.c}">${esc(pr.n)}</span></td><td>${dtf(p.updated,true)}<small><span class="st-badge st-Final">Final</span></small></td><td><div class="acts"><button class="btn btn-primary btn-sm" data-open="${esc(p.id)}" data-to="hasil">Hasil</button><button class="btn btn-ghost btn-sm" data-copy="${esc(p.id)}" title="Salin jawaban sebagai draf baru">Salin</button></div></td></tr>`;}).join('')}</tbody></table></div>`;
   h+='</div>';
   h+='<div class="card panel ev-panel" id="evPanel" style="margin-top:14px"></div>';
   $('#dashBody').innerHTML=h;
@@ -1358,12 +1421,50 @@ async function openPen(id,to,btn){
   if(S && S.id===id && S.mode==='user'){ go(to); return; }
   if(dirty) await saveNow();
   await evFlush(); keepInEv();
-  try{ const j=await withBusy(btn,()=>api('getPenilaian',{id})); S=fromServer(j.p,'user'); EV.cache[id]=S; dirty=false; lastSaved=null; go(to); }
+  try{ const j=await withBusy(btn,()=>api('getPenilaian',{id})); S=fromServer(j.p,'user'); EV.cache[id]=S; dirty=false; lastSaved=null;
+    await offerRestore(S); go(to); }
   catch(e){ toast(e.message,4000); }
+}
+/* tawarkan pemulihan bila cadangan di perangkat ini lebih lengkap daripada data server */
+async function offerRestore(st){
+  const b=readBak(st.id); if(!b) return;
+  const nb=Object.keys(b.ans||{}).length, ns=Object.keys(st.ans||{}).length;
+  if(st.status==='Final' || nb<=ns || b.cat!==st.cat){ clearBak(st.id); return; }
+  const v=await choose('Pulihkan jawaban yang belum tersimpan?',`<p style="margin:0">Di perangkat ini ditemukan <b>${nb}</b> jawaban (terakhir ${dtf(new Date(b.at).toISOString(),true)}) yang belum sampai ke server. Data di server saat ini berisi <b>${ns}</b> jawaban.</p>`,
+    [{label:'Pulihkan dari perangkat ini',hint:'Pakai '+nb+' jawaban lalu simpan ke server',value:'yes',primary:true},{label:'Pakai data server',hint:'Buang cadangan di perangkat ini',value:'no'}]);
+  if(v==='yes'){ Object.assign(st,{ans:b.ans||{},ch:b.ch||{},idn:b.idn||st.idn,sub:b.sub||0,ev:b.ev||st.ev}); st.force=true; dirty=true; setTimeout(()=>saveNow(),300); toast('Jawaban dipulihkan dan sedang disimpan ke server.',3500); }
+  else if(v==='no') clearBak(st.id);
+}
+/* kirim & finalkan */
+async function submitFinal(btn){
+  if(!S||S.mode!=='user'||S.status==='Final') return;
+  R=compute(); if(!R.complete){ toast('Lengkapi semua indikator sebelum mengirim.'); return; }
+  const ok=await modal({title:'Kirim & finalkan penilaian?',html:`<p style="margin:0 0 8px">Indeks <b>${fmt(R.idxR)}</b> · ${esc(predOf(R.idxR).n)} · ${esc(S.idn.periode||'')}.</p><p style="margin:0">Setelah dikirim, penilaian berstatus <b>Final</b>: terkunci (tidak dapat diubah), tercatat di Riwayat, dan laporannya otomatis diarsipkan.</p>`,yes:'Kirim sekarang',onYes:async()=>{
+    if(savingP) await savingP;
+    const j=await api('submitPenilaian',{p:buildPayload(S)});
+    Object.assign(S,{status:'Final',readonly:true,rev:j.rev,updated:j.updated,submitted:j.updated,force:false}); dirty=false; clearTimeout(saveTimer); clearBak(S.id); DASH=null;
+  }});
+  if(!ok) return;
+  toast('Penilaian terkirim dan berstatus Final.',3500); renderNav(); renderResult(); autoArchive(false);
+}
+/* salin penilaian (biasanya final) menjadi draf baru periode berikutnya */
+async function copyPen(id,btn){
+  if(dirty) await saveNow();
+  try{
+    let src=EV.cache[id]; if(!src||src.id!==id){ const j=await withBusy(btn,()=>api('getPenilaian',{id})); src=fromServer(j.p,'user'); }
+    if(DASH){ const d=DASH.list.find(p=>p.status!=='Final'); if(d && !await ask('Sudah ada draf berjalan','Draf "'+(d.lembaga||'')+' · '+(d.periode||'')+'" ('+d.kelengkapan+'%) tetap tersimpan sebagai draf lain. Lanjut membuat salinan baru?','Buat salinan')) return; }
+    keepInEv();
+    const order=['Penilaian awal (baseline)','Monitoring bulan ke-3','Monitoring bulan ke-6','Evaluasi bulan ke-12'];
+    const i=order.indexOf(src.idn.periode);
+    S=newState(src.cat,'user');
+    S.idn=Object.assign({},src.idn,{tanggal:today(),periode:i>=0&&i<order.length-1?order[i+1]:'Lainnya'});
+    S.ans=JSON.parse(JSON.stringify(src.ans)); S.ch=JSON.parse(JSON.stringify(src.ch)); S.ev={};
+    toast('Jawaban disalin. Perbarui skor sesuai kondisi terkini.',4000); go('identitas');
+  }catch(e){ toast(e.message,4000); }
 }
 async function delPen(id){
   const p=DASH&&DASH.list.find(x=>x.id===id);
-  if(!await modal({title:'Hapus penilaian?',text:`Penilaian "${p?p.lembaga+' · '+(p.periode||''):id}" akan dihapus permanen dari database.`,yes:'Hapus',onYes:()=>api('deletePenilaian',{id})})) return;
+  if(!await modal({title:'Hapus draf?',text:`Draf "${p?p.lembaga+' · '+(p.periode||'')+' ('+p.kelengkapan+'%)':id}" akan dihapus permanen dari database.`,yes:'Hapus',onYes:()=>api('deletePenilaian',{id})})) return;
   if(S&&S.id===id){S=null;dirty=false;} delete EV.cache[id]; if(EV.sel===id) EV.sel=null;
   DASH.list=DASH.list.filter(x=>x.id!==id); renderDash(); toast('Penilaian dihapus.');
 }
@@ -1424,7 +1525,7 @@ async function pickCat(k){
   }
   readIdent();
   const old=S; S=newState(k,old.mode); S.idn=Object.assign(old.idn,{kluster:(AUTH&&AUTH.user&&AUTH.user.kategori===k&&old.mode==='user')?AUTH.user.kluster||'':''});
-  if(old.saved){ S.id=old.id; S.saved=true; touch(); }
+  if(old.saved){ S.id=old.id; S.saved=true; S.rev=old.rev||0; S.force=true; touch(); }
   renderIdent();
 }
 function validateIdent(){
@@ -1564,10 +1665,12 @@ function renderResult(){
     b+=`<div class="banner warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div class="bt"><b>Penilaian belum lengkap (${Math.round(R.pct)}%).</b> ${R.pending} indikator belum diisi dan dihitung 0, sehingga indeks di bawah masih sementara.</div>${first&&!S.readonly?`<button class="btn btn-sm btn-ghost" data-jumpres="${first.no}">Isi no. ${first.no}</button>`:''}</div>`;
   }
   if(S.mode==='guest') b+=`<div class="banner info">${INFO}<div class="bt"><b>Mode Tamu:</b> hasil tidak disimpan. Unduh <b>PDF</b> atau <b>Excel</b> sebelum menutup halaman.${GAS_URL?' Ingin menyimpan progres dan memantau kemajuan? Daftar akun — penilaian ini bisa langsung dipindahkan ke akun Anda.':''}</div>${GAS_URL?'<button class="btn btn-sm btn-primary" data-go="masuk">Masuk / Daftar</button>':''}</div>`;
-  if(S.mode==='user') b+=`<div class="banner ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg><div class="bt">Tersimpan di akun Anda · status <b>${R.complete?'Lengkap':'Draf'}</b>. Riwayat dan tren indeks dapat dilihat di Dasbor.<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="save-st" data-ss></span><span class="save-st" data-arch></span></div></div></div>`;
-  $('#resBanners').innerHTML=b; if(S.mode==='user'){ setSaveSt(savingP?'saving':dirty?'dirty':'idle'); setArchSt(archiving?'busy':(R.complete&&S.archSig===archSigOf(S))?'ok':archErr&&R.complete?'err':'wait'); }
+  const OKI='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  if(S.mode==='user' && S.status==='Final') b+=`<div class="banner ok">${OKI}<div class="bt"><b>Final — sudah dikirim</b>${S.submitted||S.updated?' pada '+dtf(S.submitted||S.updated,true):''}. Penilaian ini terkunci dan tercatat di Riwayat Penilaian Final. Untuk periode berikutnya, gunakan <b>Salin sebagai penilaian baru</b>.<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="save-st" data-arch></span></div></div></div>`;
+  else if(S.mode==='user') b+=`<div class="banner ${R.complete?'ok':'info'}">${R.complete?OKI:INFO}<div class="bt"><b>Status: Draf</b> · tersimpan otomatis di akun Anda. ${R.complete?'Semua indikator sudah terisi — periksa kembali, lalu <b>Kirim & Finalkan</b> agar tercatat sebagai penilaian final.':'Tombol <b>Kirim & Finalkan</b> aktif setelah semua indikator berlaku terisi.'}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="save-st" data-ss></span></div></div><button class="btn btn-sm btn-primary" data-act="submit" ${R.complete?'':'disabled'}>Kirim & Finalkan</button></div>`;
+  $('#resBanners').innerHTML=b; if(S.mode==='user'){ setSaveSt(savingP?'saving':dirty?'dirty':'idle'); setArchSt(archiving?'busy':(S.status==='Final'&&S.archSig===archSigOf(S))?'ok':archErr&&S.status==='Final'?'err':'wait'); }
   $('#resCtx').innerHTML = S.mode==='admin' ? `<button class="btn btn-ghost btn-sm" data-go="admin">← Dasbor Admin</button>`
-    : S.mode==='user' ? `<button class="btn btn-ghost btn-sm" data-go="nilai">← Kembali menilai</button><button class="btn btn-ghost btn-sm" data-go="dasbor">Dasbor</button>`
+    : S.mode==='user' ? (S.status==='Final' ? `<button class="btn btn-ghost btn-sm" data-go="dasbor">← Dasbor</button><button class="btn btn-ghost btn-sm" data-copy="${esc(S.id)}">Salin sebagai penilaian baru</button>` : `<button class="btn btn-ghost btn-sm" data-go="nilai">← Kembali menilai</button><button class="btn btn-ghost btn-sm" data-go="dasbor">Dasbor</button>`)
     : `<button class="btn btn-ghost btn-sm" data-go="nilai">← Kembali menilai</button><button class="btn btn-ghost btn-sm" data-act="guest">Penilaian baru</button>`;
 
   const subsRows = C.subs.map(s=>{const x=R.subs[s.k]; const pc=x.got/s.m*100; return `<tr><td><span class="dimtag" style="background:${DHEX[s.d]}">${s.d}</span>${esc(s.n)}</td><td class="num">${s.b}%</td><td class="num">${fmt0(s.m)}</td><td class="num"><b>${fmt(x.got)}</b></td><td style="width:28%"><div class="hbar"><i style="width:${pc.toFixed(1)}%;background:${SUBCOL[s.k]}"></i></div></td><td class="num">${fmt(pc)}%</td></tr>`;}).join('');
@@ -1666,26 +1769,24 @@ async function downloadXLSX(btn){
   }).catch(e=>toast('Gagal membuat Excel: '+e.message,5000));
 }
 
-/* ---------- ARSIP OTOMATIS KE GOOGLE DRIVE (khusus akun, penilaian Lengkap) ---------- */
+/* ---------- ARSIP OTOMATIS KE GOOGLE DRIVE (khusus akun, penilaian Final) ---------- */
 let archiving=null, archErr='';
 function archSigOf(st){const s=JSON.stringify([st.cat,st.idn,st.ans,st.ch]);let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return 'A'+(h>>>0).toString(36)+'-'+s.length;}
 function setArchSt(state){
   const el=$('[data-arch]'); if(!el) return;
-  const map={busy:['saving','Mengarsipkan laporan ke Google Drive…'],ok:['saved','✓ Laporan PDF & Excel diarsipkan di Google Drive'],err:['error','⚠ Arsip Drive gagal — ketuk untuk ulang'],wait:['dirty','Arsip Drive dibuat otomatis setelah penilaian lengkap']};
+  const map={busy:['saving','Mengarsipkan laporan ke Google Drive…'],ok:['saved','✓ Laporan PDF & Excel diarsipkan di Google Drive'],err:['error','⚠ Arsip Drive gagal — ketuk untuk ulang'],wait:['dirty','Arsip Drive dibuat otomatis setelah penilaian dikirim (final)']};
   const [c,t]=map[state]||map.wait; el.className='save-st '+c; el.textContent=t; el.title=state==='err'?archErr:'';
 }
 async function autoArchive(force){
   if(!S || S.mode!=='user' || !GAS_URL) return;
   const st=S;
-  if(!compute(st).complete){ setArchSt('wait'); return; }
+  if(st.status!=='Final'){ setArchSt('wait'); return; }
   const sig=archSigOf(st);
   if(!force && st.archSig===sig){ setArchSt('ok'); return; }
   if(archiving){ setArchSt('busy'); return; }
   setArchSt('busy');
   archiving=(async()=>{
     try{
-      if(dirty||savingP) await saveNow();
-      if(st.status!=='Lengkap'){ dirty=true; if(!await saveNow()) throw new Error(saveErr||'penilaian belum tersimpan'); }
       const pdf=await makePdf(st,{scale:1.6,q:0.85});
       const pdfB64=pdf.output('datauristring').split(',')[1];
       await loadScript(LIB.xlsx,'XLSX');
@@ -1714,30 +1815,30 @@ function admFiltered(){
   return ADM.penilaian.filter(p=>(!AF.cat||p.kategori===AF.cat)&&(!AF.st||p.status===AF.st)&&(!AF.prov||p.provinsi===AF.prov)&&(!q||[p.lembaga,p.email,p.penilai,p.kabkota,p.id].join(' ').toLowerCase().includes(q)));
 }
 function renderAdmin(){
-  const P=ADM.penilaian, U=ADM.users, done=P.filter(p=>p.status==='Lengkap');
+  const P=ADM.penilaian, U=ADM.users, done=P.filter(p=>p.status==='Final');
   let h=`<div class="card adm-head"><span class="avatar">AD</span><div style="flex:1;min-width:220px"><h2>Dasbor Admin · Pemantauan Indeks Ekoteologi</h2><p>Data per ${dtf(ADM.at,true)} · ${U.length} pengguna · ${P.length} penilaian</p></div>${ADM.folder?`<a class="btn btn-ghost btn-sm" href="${esc(ADM.folder)}" target="_blank" rel="noopener">📁 Arsip Drive</a>`:''}<button class="btn btn-ghost btn-sm" data-act="admReload">↻ Muat ulang</button></div>
   <div class="adm-tabs">${[['ringkasan','Ringkasan'],['penilaian','Penilaian',P.length],['pengguna','Pengguna',U.length],['akun','Akun Admin']].map(([k,l,n])=>`<button data-atab="${k}" class="${admTab===k?'on':''}">${l}${n!=null?`<span>${n}</span>`:''}</button>`).join('')}</div>`;
   if(admTab==='ringkasan'){
     const lolos=done.filter(p=>p.indeks>=65.1).length;
     h+=`<div class="kpis">
       <div class="card kpi"><small>Pengguna terdaftar</small><b>${U.length}</b><span>${U.filter(u=>u.status==='Aktif').length} aktif</span></div>
-      <div class="card kpi"><small>Penilaian</small><b>${P.length}</b><span>${done.length} lengkap · ${P.length-done.length} draf</span></div>
-      <div class="card kpi"><small>Rata-rata indeks (lengkap)</small><b style="color:${predOf(avg(done.map(p=>p.indeks))).c}">${done.length?fmt(avg(done.map(p=>p.indeks))):'–'}</b><span>${done.length?predOf(avg(done.map(p=>p.indeks))).n:'belum ada data'}</span></div>
-      <div class="card kpi"><small>Lolos ambang ≥ 65,1</small><b>${lolos}</b><span>${done.length?fmt(lolos/done.length*100,0)+'% dari penilaian lengkap':'—'}</span></div></div>`;
+      <div class="card kpi"><small>Penilaian</small><b>${P.length}</b><span>${done.length} final · ${P.length-done.length} draf</span></div>
+      <div class="card kpi"><small>Rata-rata indeks (final)</small><b style="color:${predOf(avg(done.map(p=>p.indeks))).c}">${done.length?fmt(avg(done.map(p=>p.indeks))):'–'}</b><span>${done.length?predOf(avg(done.map(p=>p.indeks))).n:'belum ada data'}</span></div>
+      <div class="card kpi"><small>Lolos ambang ≥ 65,1</small><b>${lolos}</b><span>${done.length?fmt(lolos/done.length*100,0)+'% dari penilaian final':'—'}</span></div></div>`;
     const byCat=Object.keys(CATS).map(k=>{const d=done.filter(p=>p.kategori===k);return {k,n:P.filter(p=>p.kategori===k).length,nd:d.length,a:avg(d.map(p=>p.indeks))};});
     const byPred=PRED.map(pr=>({pr,n:done.filter(p=>predOf(p.indeks).n===pr.n).length}));
     const maxP=Math.max(1,...byPred.map(x=>x.n));
-    h+=`<div class="grid2"><div class="card panel"><h3>Rata-rata indeks per kategori</h3><p class="sub">Hanya penilaian berstatus Lengkap.</p><div class="bars">${byCat.map(x=>`<div class="bar-row"><span class="bt2">${esc(CATS[x.k].label.replace(' Ekoteologis',''))} <small style="color:var(--ink-3)">(${x.nd}/${x.n})</small></span><span class="bb"><i style="width:${x.a.toFixed(1)}%;background:${CATCOL[x.k]}"></i></span><span class="bv">${x.nd?fmt(x.a):'–'}</span></div>`).join('')}</div></div>
+    h+=`<div class="grid2"><div class="card panel"><h3>Rata-rata indeks per kategori</h3><p class="sub">Hanya penilaian berstatus Final.</p><div class="bars">${byCat.map(x=>`<div class="bar-row"><span class="bt2">${esc(CATS[x.k].label.replace(' Ekoteologis',''))} <small style="color:var(--ink-3)">(${x.nd}/${x.n})</small></span><span class="bb"><i style="width:${x.a.toFixed(1)}%;background:${CATCOL[x.k]}"></i></span><span class="bv">${x.nd?fmt(x.a):'–'}</span></div>`).join('')}</div></div>
       <div class="card panel"><h3>Distribusi predikat</h3><p class="sub">Jumlah penilaian lengkap per predikat.</p><div class="bars">${byPred.map(x=>`<div class="bar-row"><span class="bt2">${x.pr.n}</span><span class="bb"><i style="width:${(x.n/maxP*100).toFixed(1)}%;background:${x.pr.c}"></i></span><span class="bv">${x.n}</span></div>`).join('')}</div></div></div>`;
-    const prov={}; P.forEach(p=>{const k=p.provinsi||'—';prov[k]=prov[k]||{n:0,d:[]};prov[k].n++;if(p.status==='Lengkap')prov[k].d.push(p.indeks);});
+    const prov={}; P.forEach(p=>{const k=p.provinsi||'—';prov[k]=prov[k]||{n:0,d:[]};prov[k].n++;if(p.status==='Final')prov[k].d.push(p.indeks);});
     const provRows=Object.entries(prov).sort((a,b)=>b[1].n-a[1].n);
-    h+=`<div class="grid2" style="margin-top:14px"><div class="card panel"><h3>Sebaran provinsi</h3><p class="sub">Jumlah penilaian dan rata-rata indeks lengkap.</p>${provRows.length?`<div class="dt-wrap" style="max-height:330px"><table class="dt"><thead><tr><th>Provinsi</th><th class="num">Penilaian</th><th class="num">Lengkap</th><th class="num">Rata-rata</th></tr></thead><tbody>${provRows.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${v.d.length}</td><td class="num">${v.d.length?fmt(avg(v.d)):'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted-note">Belum ada data.</p>'}</div>
+    h+=`<div class="grid2" style="margin-top:14px"><div class="card panel"><h3>Sebaran provinsi</h3><p class="sub">Jumlah penilaian dan rata-rata indeks final.</p>${provRows.length?`<div class="dt-wrap" style="max-height:330px"><table class="dt"><thead><tr><th>Provinsi</th><th class="num">Penilaian</th><th class="num">Final</th><th class="num">Rata-rata</th></tr></thead><tbody>${provRows.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${v.d.length}</td><td class="num">${v.d.length?fmt(avg(v.d)):'–'}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted-note">Belum ada data.</p>'}</div>
       <div class="card panel"><h3>Aktivitas terbaru</h3><p class="sub">Penilaian yang terakhir diperbarui.</p><div class="feed">${P.slice(0,8).map(p=>`<div><span class="fi" style="background:${CATCOL[p.kategori]||'#1f5130'}">${ICON[CATICON[p.kategori]||'office']}</span><span class="ft"><b>${esc(p.lembaga)}</b><small>${esc(p.email)} · ${dtf(p.updated,true)}</small></span><span class="pchip" style="background:${predOf(p.indeks).c}">${fmt(p.indeks)}</span></div>`).join('')||'<p class="muted-note">Belum ada aktivitas.</p>'}</div></div></div>`;
   }
   if(admTab==='penilaian'){
     const provs=[...new Set(P.map(p=>p.provinsi).filter(Boolean))].sort();
     const F=admFiltered();
-    h+=`<div class="card panel"><div class="filters"><input id="af-q" placeholder="Cari lembaga, email, penilai, ID…" value="${esc(AF.q)}"><select id="af-cat">${catOptions(AF.cat,'Semua kategori')}</select><select id="af-st"><option value="">Semua status</option><option ${AF.st==='Lengkap'?'selected':''}>Lengkap</option><option ${AF.st==='Draf'?'selected':''}>Draf</option></select><select id="af-prov"><option value="">Semua provinsi</option>${provs.map(x=>`<option ${AF.prov===x?'selected':''}>${esc(x)}</option>`).join('')}</select><button class="btn btn-soft btn-sm" data-act="admXlsP">⬇ Excel (${F.length})</button></div>
+    h+=`<div class="card panel"><div class="filters"><input id="af-q" placeholder="Cari lembaga, email, penilai, ID…" value="${esc(AF.q)}"><select id="af-cat">${catOptions(AF.cat,'Semua kategori')}</select><select id="af-st"><option value="">Semua status</option><option ${AF.st==='Final'?'selected':''}>Final</option><option ${AF.st==='Draf'?'selected':''}>Draf</option></select><select id="af-prov"><option value="">Semua provinsi</option>${provs.map(x=>`<option ${AF.prov===x?'selected':''}>${esc(x)}</option>`).join('')}</select><button class="btn btn-soft btn-sm" data-act="admXlsP">⬇ Excel (${F.length})</button></div>
       <div class="dt-wrap"><table class="dt"><thead><tr><th>Diperbarui</th><th>Lembaga</th><th>Wilayah</th><th>Pengguna</th><th>Periode</th><th class="num">Terisi</th><th class="num">Indeks</th><th>Status</th><th style="text-align:right">Laporan · Arsip Drive</th></tr></thead><tbody>${F.slice(0,400).map(p=>{const pr=predOf(p.indeks);return `<tr><td>${dtf(p.updated)}<small>${p.updated?new Date(p.updated).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''}</small></td><td><b>${esc(p.lembaga)}</b><small>${esc((CATS[p.kategori]||{label:p.kategori}).label.replace(' Ekoteologis',''))}${p.kluster?' · '+esc(p.kluster):''}</small></td><td>${esc(p.kabkota||'')}<small>${esc(p.provinsi||'')}</small></td><td>${esc(p.penilai||'')}<small>${esc(p.email)}</small></td><td>${esc(p.periode||'')}</td><td class="num">${p.kelengkapan}%<span class="mini" style="display:block;margin:4px 0 0 auto"><i style="width:${p.kelengkapan}%"></i></span></td><td class="num"><span class="pchip" style="background:${pr.c}">${fmt(p.indeks)}</span></td><td><span class="st-badge st-${esc(p.status)}">${esc(p.status)}</span></td><td><div class="acts"><button class="btn btn-primary btn-sm" data-aview="${esc(p.id)}">Lihat</button>${p.arsipPdf?`<a class="btn btn-ghost btn-sm" href="${esc(p.arsipPdf)}" target="_blank" rel="noopener" title="Arsip PDF di Google Drive · ${esc(dtf(p.waktuArsip,true))}">PDF</a>`:''}${p.arsipXlsx?`<a class="btn btn-ghost btn-sm" href="${esc(p.arsipXlsx)}" target="_blank" rel="noopener" title="Arsip Excel di Google Drive">XLS</a>`:''}<button class="btn btn-ghost btn-sm" data-adel="${esc(p.id)}" aria-label="Hapus">🗑</button></div></td></tr>`;}).join('')||'<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--ink-3)">Tidak ada data yang cocok.</td></tr>'}</tbody></table></div>${F.length>400?`<p class="muted-note">Menampilkan 400 dari ${F.length} baris — gunakan filter atau unduh Excel untuk data lengkap.</p>`:''}</div>`;
   }
   if(admTab==='pengguna'){
@@ -1810,6 +1911,7 @@ document.addEventListener('click',async e=>{
   const jr=t.closest('[data-jumpres]'); if(jr){ go('nilai'); setTimeout(()=>jumpTo(+jr.dataset.jumpres),60); return;}
   const mo=t.closest('[data-more]'); if(mo){ const s=mo.previousElementSibling; const c=s.classList.toggle('clamp'); mo.textContent=c?'Tampilkan selengkapnya ▾':'Ringkas ▴'; return;}
   const op=t.closest('[data-open]'); if(op){ openPen(op.dataset.open,op.dataset.to,op); return;}
+  const cp=t.closest('[data-copy]'); if(cp){ copyPen(cp.dataset.copy,cp); return;}
   const dl=t.closest('[data-del]'); if(dl){ delPen(dl.dataset.del); return;}
   const eb=t.closest('[data-evb]'); if(eb){ EV.f.bobot=eb.dataset.evb; $$('[data-evb]').forEach(b=>b.classList.toggle('on',b.dataset.evb===EV.f.bobot)); renderEvTable(); return;}
   const em=t.closest('[data-evmore]'); if(em){ const d=em.previousElementSibling; const o=d.classList.toggle('open'); em.textContent=o?'Ringkas ▴':'Selengkapnya ▾'; return;}
@@ -1842,6 +1944,7 @@ document.addEventListener('click',async e=>{
   else if(act==='password') changePw(false);
   else if(act==='admReload') loadAdmin(true);
   else if(act==='evXls') evXls(a);
+  else if(act==='submit') submitFinal(a);
   else if(act==='evRetry') renderEvPanel();
   else if(act==='toEv'){ const p=$('#evPanel'); if(p) p.scrollIntoView({behavior:'smooth',block:'start'}); }
   else if(act==='admPw') changePw(true);
@@ -1915,14 +2018,14 @@ function evFiltered(st){
   return {all,base,rows};
 }
 function evSelOptions(){
-  let o=DASH.list.map(p=>`<option value="${esc(p.id)}" ${EV.sel===p.id?'selected':''}>${esc((p.lembaga||'').slice(0,42))} · ${esc(p.periode||'—')} · ${p.status==='Lengkap'?'indeks '+fmt(p.indeks):p.kelengkapan+'% terisi'}</option>`).join('');
+  let o=DASH.list.map(p=>`<option value="${esc(p.id)}" ${EV.sel===p.id?'selected':''}>${esc((p.lembaga||'').slice(0,42))} · ${esc(p.periode||'—')} · ${p.status==='Final'?'Final · indeks '+fmt(p.indeks):'Draf · '+p.kelengkapan+'% terisi'}</option>`).join('');
   o+='<optgroup label="Simulasi (semua indikator dianggap belum diisi)">'+Object.keys(CATS).map(k=>`<option value="sim:${k}" ${EV.sel==='sim:'+k?'selected':''}>Simulasi — ${esc(CATS[k].label)}</option>`).join('')+'</optgroup>';
   return o;
 }
 function renderEvPanel(){
   const box=$('#evPanel'); if(!box||!DASH) return;
   const stale = !EV.sel || (!EV.sel.startsWith('sim:') && !DASH.list.some(p=>p.id===EV.sel)) || (EV.auto && EV.sel.startsWith('sim:') && DASH.list.length);
-  if(stale){ EV.sel = DASH.list[0] ? DASH.list[0].id : 'sim:'+(CATS[DASH.user.kategori]?DASH.user.kategori:'kantor'); EV.auto=true; }
+  if(stale){ const pref=DASH.list.find(p=>p.status!=='Final')||DASH.list[0]; EV.sel = pref ? pref.id : 'sim:'+(CATS[DASH.user.kategori]?DASH.user.kategori:'kantor'); EV.auto=true; }
   const st=evState(); const cat=st?st.cat:(DASH.list.find(p=>p.id===EV.sel)||{}).kategori||'kantor';
   if(EV.f.sub && !CATS[cat].subs.some(s=>s.k===EV.f.sub)) EV.f.sub='';
   box.innerHTML=`<div class="sec-h" style="margin-bottom:12px"><div><span class="eyebrow">Persiapan verifikasi</span><h3 style="margin:2px 0 0;font-size:18px">Peta Bukti Dukung & Bobot Potensial</h3><p class="sub" style="margin:4px 0 0">Bukti yang perlu dipenuhi untuk setiap indikator, lengkap dengan <b>bobot potensial</b>: tambahan poin bila indikator mencapai skor tertingginya. Fokuskan persiapan pada bobot <b style="color:#b5523b">Tinggi</b>.</p></div>
@@ -1976,16 +2079,16 @@ function renderEvTable(){
         <td style="text-align:center"><input type="checkbox" data-evr="${r.no}" ${x.ready?'checked':''} ${sim?'disabled title="Pilih penilaian Anda untuk menyimpan checklist"':''} aria-label="Bukti indikator ${r.no} siap"></td></tr>`;}).join('')}</tbody></table></div>
     <p class="muted-note" style="margin:8px 2px 0">Bobot potensial = poin indikator × (nilai skor tertinggi − nilai skor saat ini); indikator yang belum diisi dihitung dari nol. Kategori: <b>Tinggi</b> ≥ 120 poin · <b>Sedang</b> 50–119 · <b>Rendah</b> 1–49 · <b>Tercapai</b> = sudah skor maksimal. Indikator <i>terkunci</i> terbuka bila indikator induknya memenuhi syarat. Jenis bukti (Dokumen, Foto/Fisik, Elektronik) dideteksi otomatis dari teks rubrik KMA 1215/2026.</p>`;
 }
-let evSaveT=null, evSaveP=null;
-function evSaveCached(st){
-  clearTimeout(evSaveT);
-  evSaveT=setTimeout(()=>{ evSaveT=null; evSaveP=api('savePenilaian',{p:buildPayload(st)}).then(()=>toast('Checklist bukti tersimpan.',1600)).catch(e=>toast('Checklist belum tersimpan: '+e.message,4000)).finally(()=>{evSaveP=null;}); },1200);
-}
-async function evFlush(){ if(evSaveT){ clearTimeout(evSaveT); evSaveT=null; const st=evState(); if(st&&st.mode==='user'&&st!==S) evSaveP=api('savePenilaian',{p:buildPayload(st)}).catch(()=>{}); } if(evSaveP) await evSaveP; }
+/* checklist bukti disimpan terpisah (hanya kolom ev) — tidak menyentuh jawaban penilaian */
+let evSaveT=null, evSaveP=null, evPendingSt=null;
+function evSendNow(){ const st=evPendingSt; evPendingSt=null; evSaveT=null; if(!st) return;
+  evSaveP=api('saveEvidence',{id:st.id,ev:st.ev||{}}).then(()=>toast('Checklist bukti tersimpan.',1600)).catch(e=>toast('Checklist belum tersimpan: '+e.message,4000)).finally(()=>{evSaveP=null;}); }
+function evSaveCached(st){ evPendingSt=st; clearTimeout(evSaveT); evSaveT=setTimeout(evSendNow,1000); }
+async function evFlush(){ if(evSaveT){ clearTimeout(evSaveT); evSendNow(); } if(evSaveP) await evSaveP; }
 function evToggle(no,on){
   const st=evState(); if(!st||st.mode==='sim') return;
   st.ev=st.ev||{}; if(on) st.ev[no]=1; else delete st.ev[no];
-  if(st===S) touch(); else evSaveCached(st);
+  if(!st.saved && st===S){ touch(); } else evSaveCached(st);
   const tr=document.querySelector(`[data-evr="${no}"]`); if(tr) tr.closest('tr').classList.toggle('ready',on);
   if(EV.f.notReady) renderEvTable(); else renderEvSum(st);
 }
